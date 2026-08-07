@@ -1,0 +1,28 @@
+name: Web
+
+# The common shape from every monorepo guide: one detect job, then jobs gated
+# on its outputs. The gap is identical -- the filter lists the app and not what
+# it depends on.
+on:
+  pull_request:
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'apps/web/**'
+
+  test:
+    needs: [changes]
+    if: ${{ needs.changes.outputs.web == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test --workspace @shop/web

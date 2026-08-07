@@ -1,0 +1,19 @@
+node_modules/
+dist/
+# The fixture monorepos are committed on purpose: the tool reads a real
+# workspace and real workflows, so a fixture without them shows nothing.
+!examples/**
+coverage/
+*.tsbuildinfo
+
+*.log
+npm-debug.log*
+.npm/
+
+.DS_Store
+Thumbs.db
+
+.idea/
+.vscode/*
+
+underbuilt-report.json

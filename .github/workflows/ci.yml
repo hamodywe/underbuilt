@@ -1,0 +1,169 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (node ${{ matrix.node }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows and macOS are not optional: workspace globs and filter paths
+        # are compared as strings, and separators differ.
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        # The suite runs the TypeScript sources directly, which needs the type
+        # stripping that became the default in Node 22.18. The published package
+        # is compiled and supports Node 20.10 — verified by `supported-runtime`
+        # below rather than assumed here.
+        node: ['22.18', '24']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: node dist/cli.js --version
+
+  supported-runtime:
+    name: oldest supported runtime (node 20.10)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Build on a modern Node, then run the output on the oldest version the
+      # `engines` field claims to support. This is the only thing that keeps
+      # that claim honest.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.10'
+
+      - name: Run the built CLI on the oldest supported Node
+        run: |
+          node --version
+          node dist/cli.js --version
+          node dist/cli.js examples/leaky-filters --json > report.json || true
+          node -e "
+            const r = require('./report.json');
+            if (r.schemaVersion !== 1) throw new Error('unexpected schema version');
+            if (r.summary.gaps !== 5) throw new Error('detection changed on the old runtime');
+            console.log('ok on node ' + process.version);
+          "
+
+  selfcheck:
+    name: self-analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: The leaky fixture must report both filter shapes
+        run: |
+          node src/cli.ts examples/leaky-filters --json > leaky.json || true
+          node -e "
+            const r = require('./leaky.json');
+            if (r.summary.gaps !== 5) throw new Error('expected 5 gaps, got ' + r.summary.gaps);
+
+            const workflows = new Set(r.gaps.map((g) => g.workflow));
+            const shapes = [...workflows];
+            if (!shapes.some((w) => w.includes('api.yml'))) throw new Error('trigger paths gap lost');
+            if (!shapes.some((w) => w.includes('web.yml'))) throw new Error('paths-filter gap lost');
+
+            // The four-hop route is what makes a distant gap explicable.
+            const deep = r.gaps.find((g) => g.guarded === '@shop/web' && g.missing === '@shop/logger');
+            if (!deep || deep.via.length !== 4) throw new Error('transitive route lost');
+
+            console.log('leaky fixture ok: ' + r.summary.gaps + ' gaps across ' + workflows.size + ' filters');
+          "
+
+      - name: The leaky fixture must exit 1
+        run: |
+          node src/cli.ts examples/leaky-filters > /dev/null 2>&1
+          code=$?
+          # 1 means findings. 2 would mean the tool could not run, which must
+          # not be mistaken for a successful detection.
+          if [ "$code" -ne 1 ]; then
+            echo "expected exit 1, got $code"
+            exit 1
+          fi
+
+      # The correct answer must produce silence.
+      - name: The tight fixture must be silent
+        run: |
+          node src/cli.ts examples/tight-filters --json > tight.json
+          node -e "
+            const r = require('./tight.json');
+            if (r.findings.length) {
+              console.log(JSON.stringify(r.findings, null, 2));
+              throw new Error('a rule fired on the repository doing everything right');
+            }
+            console.log('tight fixture is silent, as intended');
+          "
+
+      # This repository is a single package, so the tool has nothing to say —
+      # and must say that rather than reporting a clean monorepo.
+      - name: This repository is not a monorepo, and the tool must know
+        run: |
+          node src/cli.ts . --json > self.json
+          node -e "
+            const r = require('./self.json');
+            if (r.packages.length) throw new Error('this repository grew a workspace');
+            if (r.findings.length) throw new Error('findings on a single-package repository');
+            console.log('own repository: no workspace, no findings');
+          "
+
+  publint:
+    name: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - name: Check the published package shape
+        run: |
+          npm pack --dry-run
+          node -e "
+            const fs = require('fs');
+            for (const f of ['dist/cli.js', 'dist/index.js', 'dist/index.d.ts']) {
+              if (!fs.existsSync(f)) throw new Error('missing from build: ' + f);
+            }
+            const pkg = require('./package.json');
+            if (Object.keys(pkg.dependencies || {}).length) {
+              throw new Error('underbuilt must ship with zero runtime dependencies');
+            }
+            console.log('package shape ok');
+          "

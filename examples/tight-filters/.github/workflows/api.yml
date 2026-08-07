@@ -1,0 +1,19 @@
+name: API
+
+# The filter lists the app and everything it depends on, transitively. This is
+# the manual fan-out done correctly -- and the thing that has to be updated by
+# hand every time an edge is added, which is why it drifts.
+on:
+  pull_request:
+    paths:
+      - 'apps/api/**'
+      - 'packages/utils/**'
+      - 'packages/logger/**'
+      - 'package-lock.json'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test --workspace @shop/api

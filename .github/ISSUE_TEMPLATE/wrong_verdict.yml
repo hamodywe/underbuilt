@@ -1,0 +1,72 @@
+name: Wrong verdict
+description: A gap reported that is not real, or a clean report on a repository that is under-building
+title: '[verdict] '
+labels: [verdict]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the most useful issue you can open.
+
+        The second option below matters most: a tool that misses a gap is worse
+        than no tool, because it is reassuring.
+
+  - type: dropdown
+    id: direction
+    attributes:
+      label: What is wrong?
+      options:
+        - A gap was reported, but the workflow does run for that change
+        - No gap was reported, but a shared-package change skips these tests
+        - The route through the graph is wrong
+        - A package was reported as unguarded but is covered
+    validations:
+      required: true
+
+  - type: textarea
+    id: workspace
+    attributes:
+      label: The workspace declaration
+      description: The `workspaces` field, or `pnpm-workspace.yaml`.
+      render: json
+    validations:
+      required: true
+
+  - type: textarea
+    id: deps
+    attributes:
+      label: The dependency blocks involved
+      description: >
+        The `dependencies` / `devDependencies` of the guarded package and the
+        one you believe is or is not a real edge.
+      render: json
+    validations:
+      required: true
+
+  - type: textarea
+    id: filter
+    attributes:
+      label: The filter
+      description: >
+        The workflow's `on:` block, or the `dorny/paths-filter` step — whichever
+        applies.
+      render: yaml
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: What underbuilt said
+      description: Output of `underbuilt --verbose`.
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: underbuilt version
+      placeholder: 0.1.0
+    validations:
+      required: true

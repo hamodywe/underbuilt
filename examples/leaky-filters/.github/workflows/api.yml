@@ -1,0 +1,15 @@
+name: API
+
+# Only the API's own directory. A change to @shop/utils -- or to @shop/logger
+# behind it -- does not run these tests.
+on:
+  pull_request:
+    paths:
+      - 'apps/api/**'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test --workspace @shop/api

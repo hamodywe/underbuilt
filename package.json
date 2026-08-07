@@ -1,0 +1,65 @@
+{
+  "name": "underbuilt",
+  "version": "0.1.0",
+  "description": "Finds monorepo CI path filters that miss a dependency — the ones that let a shared-package change ship without running the tests that would have caught it.",
+  "keywords": [
+    "monorepo",
+    "ci-cd",
+    "github-actions",
+    "path-filter",
+    "workspaces",
+    "pnpm",
+    "turborepo",
+    "static-analysis",
+    "dependency-graph",
+    "developer-tools"
+  ],
+  "homepage": "https://github.com/hamodywe/underbuilt#readme",
+  "bugs": {
+    "url": "https://github.com/hamodywe/underbuilt/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hamodywe/underbuilt.git"
+  },
+  "license": "MIT",
+  "author": "hamodywe",
+  "type": "module",
+  "engines": {
+    "node": ">=20.10.0"
+  },
+  "bin": {
+    "underbuilt": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "prepublishOnly": "npm run clean && npm run build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "test:coverage": "node --test --experimental-test-coverage \"test/*.test.ts\"",
+    "selfcheck": "node src/cli.ts examples/leaky-filters"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  },
+  "dependencies": {},
+  "publishConfig": {
+    "access": "public"
+  }
+}

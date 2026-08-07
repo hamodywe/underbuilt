@@ -1,0 +1,14 @@
+name: Lint
+
+# No path filter at all, so it runs for every change. Nothing here can be
+# under-built, and covering the packages no other workflow guards is exactly
+# what this is for.
+on:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm run lint

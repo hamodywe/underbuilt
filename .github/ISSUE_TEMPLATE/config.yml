@@ -1,0 +1,13 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/hamodywe/underbuilt/security/advisories/new
+    about: Please report privately. SECURITY.md describes what is in scope.
+  - name: What do these findings mean?
+    url: https://github.com/hamodywe/underbuilt/blob/main/docs/rules.md
+    about: Every rule is documented with what ships untested and how to fix it.
+  - name: I want the affected set computed properly
+    url: https://turborepo.com/docs/crafting-your-repository/running-tasks
+    about: >
+      That is the right long-term fix. Turborepo and Nx compute it from the
+      graph; underbuilt exists to tell you your hand-written filters have not.
