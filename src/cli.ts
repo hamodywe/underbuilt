@@ -8,6 +8,7 @@
  *   2  bad usage, or a path that could not be read
  */
 
+import { realpathSync } from 'node:fs';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { analyze, VERSION } from './analyze.ts';
@@ -172,7 +173,18 @@ export async function main(argv: readonly string[]): Promise<number> {
 // Run only when invoked as a program, so the fixture suite can import `main`.
 // `pathToFileURL` is what makes this correct on Windows.
 const entryPoint = process.argv[1];
-if (entryPoint !== undefined && import.meta.url === pathToFileURL(entryPoint).href) {
+// npm installs bins as symlinks and Node resolves the main module to its real
+// path, so comparing against the raw argv[1] would never match on Linux or
+// macOS — the CLI would print nothing and exit 0.
+const entryUrl = (): string => {
+  try {
+    return pathToFileURL(realpathSync(entryPoint as string)).href;
+  } catch {
+    return pathToFileURL(entryPoint as string).href;
+  }
+};
+
+if (entryPoint !== undefined && import.meta.url === entryUrl()) {
   main(process.argv.slice(2)).then(
     (code) => {
       process.exitCode = code;
